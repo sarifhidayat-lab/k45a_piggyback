@@ -94,15 +94,25 @@
 #define IGN_PULLDOWN   10000    // gate pull-down to GND, ohms
 
 // Inductive ignition coil dwell limits (microseconds).
-#define IGN_DWELL_US       3000UL  // 3.0 ms nominal coil charge dwell
-#define IGN_DWELL_MIN_US   1500UL
-#define IGN_DWELL_MAX_US   4500UL
+#define IGN_DWELL_US           3000UL  // 3.0 ms nominal coil charge dwell
+#define IGN_DWELL_LOW_VBAT_US  3600UL  // 3.6 ms dwell when battery < 11.0 V
+#define IGN_DWELL_MIN_US       1500UL
+#define IGN_DWELL_MAX_US       4500UL
+#define IGN_DWELL_HARD_MAX_US  8000UL  // hardware Timer3 safety cutoff during passthrough
 
-// Injector pulse sanity bounds (microseconds) to reject noise glitches.
-#define INJ_PULSE_MIN_US     50UL
-#define INJ_PULSE_MAX_US  50000UL
+// Ignition cycle geometry & anti-kickback / EMI glitch protection.
+// Set IGN_DEG_PER_PULSE to 360 for wasted-spark (1 pulse/rev) or 720 for 1 pulse/2 rev.
+#define IGN_DEG_PER_PULSE      360UL
+#define IGN_PASSTHROUGH_RPM    1500U   // direct passthrough below 1500 RPM (safe cranking)
+#define IGN_MIN_PERIOD_US      4400UL  // reject EMI glitches above ~13,600 RPM
 
-// Engine stall timeout: zero RPM if no ignition pulse for 0.5 s.
+// Injector pulse sanity bounds (microseconds) to reject noise glitches & hydrolock.
+// Timer1 prescaler /8 = 0.5 us/tick -> max 32,767 us one-shot.
+#define INJ_PULSE_MIN_US         50UL
+#define INJ_PULSE_MAX_US      30000UL  // hard safety cutoff if D2 sticks LOW
+#define INJ_EXTRA_MAX_US      20000UL  // max tail extension scheduled on Timer1
+
+// Engine stall timeout: zero RPM and turn coil OFF if no ignition pulse for 0.5 s.
 #define ENGINE_STALL_TIMEOUT_US 500000UL
 
 // ADC reference: default AVCC = 5.0 V across all analog channels (including 0-1 V O2).
@@ -158,7 +168,7 @@ static const uint8_t DEFAULT_RPM_SPARK_SCALE[RIDE_MODE_COUNT][DEFAULT_RPM_BIN_CO
 
 // Hard safety clamps.
 #define FUEL_MIN_PCT 0
-#define FUEL_MAX_PCT 100
+#define FUEL_MAX_PCT 35
 #define SPARK_MIN_DEG (-4)
 #define SPARK_MAX_DEG 3
 #define QS_CUT_MIN_MS 40

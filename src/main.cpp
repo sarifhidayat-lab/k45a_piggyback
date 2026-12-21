@@ -79,34 +79,27 @@ static bool     g_ectFault = false;
 static bool     g_lowBatt = false;
 
 // ---------------------------------------------------------------------
-// ISR shared state (volatile; read atomically in loop)
+// ISR shared state (volatile; read/written atomically across loop & ISRs)
 // ---------------------------------------------------------------------
-static volatile bool     g_fuelEdgeCame   = false;
-static volatile uint32_t g_fuelEdgeUs     = 0;
-static volatile bool     g_fuelPulseReady = false;
-static volatile uint32_t g_lastInjTUs     = 0;
+static volatile bool     g_fuelEdgeCame        = false;
+static volatile uint32_t g_fuelEdgeUs          = 0;
+static volatile uint32_t g_lastInjInUs         = 0;
+static volatile uint32_t g_lastInjOutUs        = 0;
 
-static volatile bool     g_ignEdgePending = false;
-static volatile uint32_t g_lastIgnUs      = 0;
-static volatile uint32_t g_lastPeriodUs   = 0;
+static volatile uint32_t g_lastIgnUs           = 0;
+static volatile uint32_t g_lastPeriodUs        = 0;
 
-// D4 fuel injector pulse state (loop-owned)
-static bool     g_fuelPulseActive  = false;
-static uint32_t g_fuelPulseUntilUs = 0;
-static uint32_t g_lastInjInUs      = 0;
-static uint32_t g_lastInjOutUs     = 0;
+// Pre-computed live trim & safety cache (written in loop, read in ISRs)
+static volatile uint16_t g_liveFuelExtraX10000 = 0;      // 0..3500 (0.00..35.00%)
+static volatile int16_t  g_liveSparkDegX100    = 0;      // -400..+300 (-4.00..+3.00 deg)
+static volatile uint16_t g_liveDwellUs         = IGN_DWELL_US;
+static volatile bool     g_ignPassthrough      = true;   // true below IGN_PASSTHROUGH_RPM
 
-// D5 ignition coil pulse state (loop-owned)
-static bool     g_coilScheduled   = false;
-static bool     g_coilOn          = false;
-static uint32_t g_coilDwellAtUs   = 0;
-static uint32_t g_coilFireAtUs    = 0;
-
-// Quickshifter cut state
-static bool     g_qsCutActive    = false;
-static uint32_t g_qsCutEndMs     = 0;
-static uint32_t g_qsLockoutUntil = 0;
-static bool     g_qsArmed        = true;
+// Quickshifter cut state (g_qsCutActive is read by Timer3 / INT5 ISRs)
+static volatile bool g_qsCutActive    = false;
+static uint32_t      g_qsCutEndMs     = 0;
+static uint32_t      g_qsLockoutUntil = 0;
+static bool          g_qsArmed        = true;
 
 // Quickshifter switch debounce state
 static bool     g_qsRawLow      = false;
@@ -344,12 +337,89 @@ static char o2Status() {
 }
 
 // ---------------------------------------------------------------------
-// Interrupts: D2 (INT4 on Mega 2560) = stock ECU fuel injector ground trigger,
-//             D3 (INT5 on Mega 2560) = stock ECU ignition coil trigger.
-// Both are isolated from the ECU side via PC817 optocouplers (#1, #2).
+// Fast direct port helpers & Hardware Timer1 / Timer3 (ATmega2560)
+//   Timer1 (/8, 0.5 us/tick): D4 fuel injector tail-extension & safety cutoff
+//   Timer3 (/64, 4.0 us/tick): D5 ignition dwell start (COMPA) & spark fire (COMPB)
+// Because cutoffs execute in hardware timer ISRs, LCD/SD/EEPROM I/O in
+// loop() can NEVER stretch dwell or flood the injector.
+// ---------------------------------------------------------------------
+static inline void fuelOutHigh() {
+#if defined(__AVR_ATmega2560__)
+    PORTG |= _BV(PG5);   // D4 = PG5
+#else
+    digitalWrite(PIN_FUEL_OUT, HIGH);
+#endif
+}
+
+static inline void fuelOutLow() {
+#if defined(__AVR_ATmega2560__)
+    PORTG &= ~_BV(PG5);  // D4 = PG5
+#else
+    digitalWrite(PIN_FUEL_OUT, LOW);
+#endif
+}
+
+static inline void ignOutHigh() {
+#if defined(__AVR_ATmega2560__)
+    PORTE |= _BV(PE3);   // D5 = PE3
+#else
+    digitalWrite(PIN_IGN_OUT, HIGH);
+#endif
+}
+
+static inline void ignOutLow() {
+#if defined(__AVR_ATmega2560__)
+    PORTE &= ~_BV(PE3);  // D5 = PE3
+#else
+    digitalWrite(PIN_IGN_OUT, LOW);
+#endif
+}
+
+static void initHardwareTimers() {
+    noInterrupts();
+    // Timer1: Normal mode, prescaler /8 (0.5 us/tick, max 32.7 ms one-shot).
+    TCCR1A = 0;
+    TCCR1B = _BV(CS11);
+    TCNT1  = 0;
+    TIMSK1 = 0;
+    TIFR1  = _BV(OCF1A);
+
+    // Timer3: Normal mode, prescaler /64 (4.0 us/tick, max 262.1 ms one-shot).
+    TCCR3A = 0;
+    TCCR3B = _BV(CS31) | _BV(CS30);
+    TCNT3  = 0;
+    TIMSK3 = 0;
+    TIFR3  = _BV(OCF3A) | _BV(OCF3B);
+    interrupts();
+}
+
+// Timer1 Compare A: exact hardware cutoff for D4 fuel injector.
+ISR(TIMER1_COMPA_vect) {
+    TIMSK1 &= ~_BV(OCIE1A);
+    fuelOutLow();
+}
+
+// Timer3 Compare A: exact hardware dwell start for D5 ignition coil.
+ISR(TIMER3_COMPA_vect) {
+    TIMSK3 &= ~_BV(OCIE3A);
+    if (!g_qsCutActive) {
+        ignOutHigh();
+    }
+}
+
+// Timer3 Compare B: exact hardware spark fire (coil OFF) for D5.
+ISR(TIMER3_COMPB_vect) {
+    TIMSK3 &= ~_BV(OCIE3B);
+    ignOutLow();
+}
+
+// ---------------------------------------------------------------------
+// External Interrupts:
+//   D2 (INT4) = stock ECU fuel injector ground trigger (PC817 #1, active LOW)
+//   D3 (INT5) = stock ECU ignition coil trigger (PC817 #2, active LOW dwell)
 // ---------------------------------------------------------------------
 
-// PC817 #1 pulls D2 LOW while the stock ECU energizes the injector.
+// Instant passthrough + tail extension for fuel injector (0 us phase lag).
 void isrFuelChange() {
     uint32_t now = micros();
 #if defined(__AVR_ATmega2560__)
@@ -358,160 +428,173 @@ void isrFuelChange() {
     bool active = (digitalRead(PIN_INT0) == LOW);
 #endif
     if (active) {
+        // Stock ECU started injection -> open D4 immediately (0 phase lag).
+        TIMSK1 &= ~_BV(OCIE1A);
+        fuelOutHigh();
         g_fuelEdgeUs   = now;
         g_fuelEdgeCame = true;
+        // Hardware safety cutoff if D2 sticks LOW (prevents hydrolock).
+        OCR1A  = TCNT1 + (uint16_t)(INJ_PULSE_MAX_US * 2UL);
+        TIFR1  = _BV(OCF1A);
+        TIMSK1 |= _BV(OCIE1A);
     } else if (g_fuelEdgeCame) {
-        uint32_t t = now - g_fuelEdgeUs;
+        uint32_t t_in = now - g_fuelEdgeUs;
         g_fuelEdgeCame = false;
-        if (t >= INJ_PULSE_MIN_US && t <= INJ_PULSE_MAX_US) {
-            g_lastInjTUs     = t;      // t_in = measured injector pulse width
-            g_fuelPulseReady = true;   // loop picks this up (non-blocking)
+        TIMSK1 &= ~_BV(OCIE1A);
+
+        if (t_in < INJ_PULSE_MIN_US || t_in > INJ_PULSE_MAX_US) {
+            fuelOutLow();
+            return;
+        }
+
+        uint16_t extraX10000 = g_liveFuelExtraX10000;
+        uint32_t t_extra = (uint32_t)(((uint64_t)t_in * (uint64_t)extraX10000 + 5000ULL) / 10000ULL);
+        if (t_extra > INJ_EXTRA_MAX_US) t_extra = INJ_EXTRA_MAX_US;
+
+        g_lastInjInUs  = t_in;
+        g_lastInjOutUs = t_in + t_extra;
+
+        if (t_extra < 15UL) {
+            // ECO (0%) or idle (0% scale): close immediately with stock ECU.
+            fuelOutLow();
+        } else {
+            // Schedule exact hardware tail extension on Timer1 (0.5 us/tick).
+            OCR1A  = TCNT1 + (uint16_t)(t_extra * 2UL);
+            TIFR1  = _BV(OCF1A);
+            TIMSK1 |= _BV(OCIE1A);
         }
     }
 }
 
-void isrIgnRising() {
+// Ignition ISR:
+//   - Below IGN_PASSTHROUGH_RPM (cranking/idle): direct stock passthrough with
+//     8 ms hardware dwell safety cutoff (prevents cranking kickback & coil burn).
+//   - Above IGN_PASSTHROUGH_RPM: schedules next dwell & spark on Timer3 (4 us/tick).
+void isrIgnChange() {
     uint32_t now = micros();
+#if defined(__AVR_ATmega2560__)
+    bool dwellActive = !(PINE & _BV(PE5));  // D3 = PE5 on ATmega2560
+#else
+    bool dwellActive = (digitalRead(PIN_INT1) == LOW);
+#endif
+
+    if (dwellActive) {
+        // FALLING edge on D3 = stock ECU started coil dwell.
+        if (g_ignPassthrough && !g_qsCutActive) {
+            TIMSK3 &= ~(_BV(OCIE3A) | _BV(OCIE3B));
+            ignOutHigh();
+            // Hardware safety cutoff in case engine stalls while D3 is LOW.
+            OCR3B  = TCNT3 + (uint16_t)(IGN_DWELL_HARD_MAX_US >> 2);
+            TIFR3  = _BV(OCF3B);
+            TIMSK3 |= _BV(OCIE3B);
+        }
+        return;
+    }
+
+    // RISING edge on D3 = stock ECU spark fire instant.
+    if (g_ignPassthrough) {
+        TIMSK3 &= ~(_BV(OCIE3A) | _BV(OCIE3B));
+        ignOutLow();
+    }
+
     if (g_lastIgnUs != 0) {
         uint32_t period = now - g_lastIgnUs;
-        if (period > 0) {
-            g_lastPeriodUs = period;
+        // Reject EMI noise glitches above ~13,600 RPM.
+        if (period < IGN_MIN_PERIOD_US) {
+            return;
         }
-    }
-    g_lastIgnUs      = now;
-    g_ignEdgePending = true;
-}
+        g_lastPeriodUs = period;
+        g_lastIgnUs    = now;
 
-// ---------------------------------------------------------------------
-// Fuel: stretch the D4 (injector) ground pulse by the active mode's
-// RPM-scaled fuelPct.
-//   fuel_scaled = fuelPct * rpmScalePct(g_rpm) / 100
-//   t_cmd       = t_in * (10000 + fuelPct * scalePct) / 10000
-// fuelPct == 0 (ECO) or low RPM (scale == 0%) passes stock pulse unchanged.
-// ---------------------------------------------------------------------
-static void serviceFuel() {
-    bool     ready = false;
-    uint32_t t_in  = 0;
-
-    noInterrupts();
-    if (g_fuelPulseReady) {
-        ready = true;
-        t_in  = g_lastInjTUs;
-        g_fuelPulseReady = false;
-    }
-    interrupts();
-
-    if (!ready) return;
-    if (g_fuelPulseActive) return;   // never overlap injector pulses
-
-    int32_t fBase = (int32_t)curFuelPct();
-    if (fBase < 0) fBase = 0;
-    int32_t scale = (int32_t)rpmScalePct(g_modeIdx, g_rpm, g_rpmFuelScale[g_modeIdx]);
-    uint64_t mult = (uint64_t)(10000L + fBase * scale);
-    uint32_t tCmd = (uint32_t)(((uint64_t)t_in * mult + 5000ULL) / 10000ULL);
-    if (tCmd == 0 || tCmd > INJ_PULSE_MAX_US * 2UL) return;
-
-    g_lastInjInUs      = t_in;
-    g_lastInjOutUs     = tCmd;
-    g_fuelPulseActive  = true;
-    g_fuelPulseUntilUs = micros() + tCmd;
-    digitalWrite(PIN_FUEL_OUT, HIGH);
-}
-
-static void serviceFuelOutputs() {
-    if (g_fuelPulseActive && timeReached(micros(), g_fuelPulseUntilUs)) {
-        digitalWrite(PIN_FUEL_OUT, LOW);
-        g_fuelPulseActive = false;
-    }
-}
-
-// ---------------------------------------------------------------------
-// Spark: schedule the ignition coil dwell & fire with retard/advance
-// from the mode sparkOffset.
-//   delta_us = -offset_deg * (period_us / 360)
-//   offset < 0 -> spark is retarded (fires later within the cycle)
-//   offset > 0 -> spark is advanced (fires earlier within the cycle)
-// Inductive coil charges while D5 is HIGH (dwell) and fires when D5
-// transitions LOW at fireAtUs.  Dwell is safely clamped to IGN_DWELL_US
-// (and capped at periodUs / 3 at high RPM) so the coil never overheats.
-// ---------------------------------------------------------------------
-static void serviceIgnition() {
-    bool     edgePending = false;
-    uint32_t edgeUs      = 0;
-    uint32_t periodUs    = 0;
-
-    noInterrupts();
-    edgePending = g_ignEdgePending;
-    edgeUs      = g_lastIgnUs;
-    periodUs    = g_lastPeriodUs;
-    if (edgePending) g_ignEdgePending = false;
-    interrupts();
-
-    uint32_t now = micros();
-
-    // Zero RPM and injector telemetry if the engine has stalled / stopped.
-    if (edgeUs == 0 || (now - edgeUs) > ENGINE_STALL_TIMEOUT_US) {
-        g_rpm          = 0;
-        g_lastInjInUs  = 0;
-        g_lastInjOutUs = 0;
-        if (g_coilOn) {
-            digitalWrite(PIN_IGN_OUT, LOW);
-            g_coilOn = false;
+        if (g_ignPassthrough || g_qsCutActive) {
+            return;
         }
-        g_coilScheduled = false;
-        return;
-    }
 
-    if (periodUs > 0) {
-        uint32_t rpmCalc = 60000000UL / periodUs;
-        g_rpm = (rpmCalc > 65535UL) ? 65535U : (uint16_t)rpmCalc;
-    }
+        // Schedule next cycle's dwell & spark fire on Timer3 (4 us/tick).
+        int32_t sparkDegX100 = (int32_t)g_liveSparkDegX100;
+        int32_t deltaUs = (int32_t)(-((int64_t)sparkDegX100 * (int64_t)period) /
+                                     ((int64_t)IGN_DEG_PER_PULSE * 100LL));
 
-    if (g_qsCutActive) {
-        // Quickshifter cut: D5 held LOW, no ignition pulse.
-        digitalWrite(PIN_IGN_OUT, LOW);
-        g_coilOn        = false;
-        g_coilScheduled = false;
-        return;
-    }
-
-    if (edgePending && periodUs > 0) {
-        int32_t baseSpark  = (int32_t)curSparkOffset();
-        int32_t sparkScale = (int32_t)rpmScalePct(g_modeIdx, g_rpm, g_rpmSparkScale[g_modeIdx]);
-        // Sub-degree smooth scaling: delta_us = -(baseSpark * sparkScale / 100) * (periodUs / 360)
-        int32_t deltaUs = (int32_t)(-((int64_t)baseSpark * (int64_t)sparkScale * (int64_t)periodUs) / 36000LL);
-
-        uint32_t dwellUs = IGN_DWELL_US;
-        uint32_t maxDutyDwell = periodUs / 3UL;
-        if (dwellUs > maxDutyDwell)    dwellUs = maxDutyDwell;
+        uint32_t dwellUs = (uint32_t)g_liveDwellUs;
+        uint32_t maxDutyDwell = period / 3UL;
+        if (dwellUs > maxDutyDwell)     dwellUs = maxDutyDwell;
         if (dwellUs > IGN_DWELL_MAX_US) dwellUs = IGN_DWELL_MAX_US;
         if (dwellUs < IGN_DWELL_MIN_US && maxDutyDwell >= IGN_DWELL_MIN_US) {
             dwellUs = IGN_DWELL_MIN_US;
         }
 
-        uint32_t fireAtUs  = edgeUs + periodUs + (uint32_t)deltaUs;
-        uint32_t dwellAtUs = fireAtUs - dwellUs;
-
-        g_coilDwellAtUs = dwellAtUs;
-        g_coilFireAtUs  = fireAtUs;
-        g_coilScheduled = true;
-    }
-
-    if (g_coilScheduled && !g_coilOn && timeReached(now, g_coilDwellAtUs)) {
-        if (!timeReached(now, g_coilFireAtUs)) {
-            digitalWrite(PIN_IGN_OUT, HIGH);
-            g_coilOn = true;
-        } else {
-            // Missed fire window: do not energize late.
-            g_coilScheduled = false;
+        int32_t fireDelayUs = (int32_t)period + deltaUs;
+        if (fireDelayUs <= (int32_t)(dwellUs + 200UL) || fireDelayUs > 250000L) {
+            return;
         }
+        uint32_t dwellDelayUs = (uint32_t)fireDelayUs - dwellUs;
+
+        uint16_t t0 = TCNT3;
+        OCR3A = t0 + (uint16_t)(dwellDelayUs >> 2);
+        OCR3B = t0 + (uint16_t)((uint32_t)fireDelayUs >> 2);
+        TIFR3 = _BV(OCF3A) | _BV(OCF3B);
+        TIMSK3 |= _BV(OCIE3A) | _BV(OCIE3B);
+    } else {
+        g_lastIgnUs = now;
+    }
+}
+
+// ---------------------------------------------------------------------
+// Loop-side engine telemetry, stall guard, and atomic ISR trim cache
+// ---------------------------------------------------------------------
+static void updateEngineTimingCache() {
+    uint32_t lastIgnUs = 0;
+    uint32_t periodUs  = 0;
+
+    noInterrupts();
+    lastIgnUs = g_lastIgnUs;
+    periodUs  = g_lastPeriodUs;
+    interrupts();
+
+    uint32_t now = micros();
+
+    // Zero RPM & force outputs OFF if the engine has stalled / stopped.
+    if (lastIgnUs == 0 || (now - lastIgnUs) > ENGINE_STALL_TIMEOUT_US) {
+        g_rpm = 0;
+        noInterrupts();
+        TIMSK3 &= ~(_BV(OCIE3A) | _BV(OCIE3B));
+        ignOutLow();
+        g_lastPeriodUs        = 0;
+        g_lastInjInUs         = 0;
+        g_lastInjOutUs        = 0;
+        g_ignPassthrough      = true;
+        g_liveFuelExtraX10000 = 0;
+        g_liveSparkDegX100    = 0;
+        interrupts();
+        return;
     }
 
-    if (g_coilOn && timeReached(now, g_coilFireAtUs)) {
-        digitalWrite(PIN_IGN_OUT, LOW);
-        g_coilOn        = false;
-        g_coilScheduled = false;
+    if (periodUs > 0) {
+        // RPM = (60,000,000 * (IGN_DEG_PER_PULSE / 360)) / periodUs
+        uint32_t rpmCalc = (60000000UL * (IGN_DEG_PER_PULSE / 360UL)) / periodUs;
+        g_rpm = (rpmCalc > 65535UL) ? 65535U : (uint16_t)rpmCalc;
     }
+
+    int32_t fBase = (int32_t)curFuelPct();
+    if (fBase < 0) fBase = 0;
+    uint16_t fuelExtra = (uint16_t)(fBase * (int32_t)rpmScalePct(g_modeIdx, g_rpm, g_rpmFuelScale[g_modeIdx]));
+
+    int32_t sBase = (int32_t)curSparkOffset();
+    int16_t sparkDegX100 = (int16_t)(sBase * (int32_t)rpmScalePct(g_modeIdx, g_rpm, g_rpmSparkScale[g_modeIdx]));
+    // Safety: disable spark advance if ECT sensor reports a fault.
+    if (g_ectFault && sparkDegX100 > 0) {
+        sparkDegX100 = 0;
+    }
+
+    uint16_t dwellUs = g_lowBatt ? (uint16_t)IGN_DWELL_LOW_VBAT_US : (uint16_t)IGN_DWELL_US;
+    bool passthrough = (g_rpm < IGN_PASSTHROUGH_RPM);
+
+    noInterrupts();
+    g_liveFuelExtraX10000 = fuelExtra;
+    g_liveSparkDegX100    = sparkDegX100;
+    g_liveDwellUs         = dwellUs;
+    g_ignPassthrough      = passthrough;
+    interrupts();
 }
 
 // ---------------------------------------------------------------------
@@ -531,14 +614,15 @@ static bool qsCutAllowed() {
 }
 
 static void startQsCut(uint32_t nowMs) {
-    g_qsCutActive    = true;
+    noInterrupts();
+    g_qsCutActive = true;
+    TIMSK3 &= ~(_BV(OCIE3A) | _BV(OCIE3B));
+    ignOutLow();
+    interrupts();
+
     g_qsCutEndMs     = nowMs + (uint32_t)g_modeQsCut;
     g_qsArmed        = false;
     g_qsLockoutUntil = g_qsCutEndMs + QS_POST_LOCKOUT_MS;
-    // Suppress ignition coil firing (D5 held LOW).
-    digitalWrite(PIN_IGN_OUT, LOW);
-    g_coilOn        = false;
-    g_coilScheduled = false;
 }
 
 static void updateQsSwitch(uint32_t nowMs) {
@@ -897,6 +981,13 @@ static void logSample(uint32_t nowMs) {
     if (!g_sdReady || !g_logFileOpen) return;
     const ModeProfile& mp = MODES[g_modeIdx];
     uint8_t faultFlags = (uint8_t)((g_ectFault ? 1U : 0U) | (g_lowBatt ? 2U : 0U));
+
+    uint32_t injIn = 0, injOut = 0;
+    noInterrupts();
+    injIn  = g_lastInjInUs;
+    injOut = g_lastInjOutUs;
+    interrupts();
+
     gLogFile.print(nowMs);                            gLogFile.print(',');
     gLogFile.print(mp.id);                            gLogFile.print(',');
     gLogFile.print((uint32_t)g_rpm);                  gLogFile.print(',');
@@ -907,8 +998,8 @@ static void logSample(uint32_t nowMs) {
     gLogFile.print((int)effectiveFuelPct(g_rpm));     gLogFile.print(',');
     gLogFile.print((int)effectiveSparkOffset(g_rpm)); gLogFile.print(',');
     gLogFile.print(qsActiveNow() ? 1 : 0);            gLogFile.print(',');
-    gLogFile.print(g_lastInjInUs);                    gLogFile.print(',');
-    gLogFile.print(g_lastInjOutUs);                   gLogFile.print(',');
+    gLogFile.print(injIn);                            gLogFile.print(',');
+    gLogFile.print(injOut);                           gLogFile.print(',');
     gLogFile.println((int)faultFlags);
     g_logRows++;
 }
@@ -955,12 +1046,18 @@ static void cmdDump() {
     Serial.print(g_o2V, 2);
     Serial.print(F(" ECT="));
     Serial.print(g_ectV, 2);
+    uint32_t injIn = 0, injOut = 0;
+    noInterrupts();
+    injIn  = g_lastInjInUs;
+    injOut = g_lastInjOutUs;
+    interrupts();
+
     Serial.print(F(" Vbat="));
     Serial.print(g_vbat, 1);
     Serial.print(F(" injIn="));
-    Serial.print(g_lastInjInUs);
+    Serial.print(injIn);
     Serial.print(F("us injOut="));
-    Serial.print(g_lastInjOutUs);
+    Serial.print(injOut);
     Serial.print(F("us sdLog="));
     Serial.print(g_logFileOpen ? F("ON") : F("OFF"));
     Serial.print(F(" rows="));
@@ -1095,9 +1192,12 @@ void setup() {
     Serial.begin(CLI_BAUD);
     updateLcd();
 
-    // Interrupts: D2 (fuel trigger, active LOW), D3 (ignition trigger).
+    // Initialize hardware Timer1 (D4 fuel cutoff) & Timer3 (D5 dwell/spark).
+    initHardwareTimers();
+
+    // Interrupts: D2 (fuel trigger, active LOW), D3 (ignition trigger, active LOW dwell).
     attachInterrupt(digitalPinToInterrupt(PIN_INT0), isrFuelChange, CHANGE);
-    attachInterrupt(digitalPinToInterrupt(PIN_INT1), isrIgnRising, RISING);
+    attachInterrupt(digitalPinToInterrupt(PIN_INT1), isrIgnChange, CHANGE);
 
     // Enable the ATmega2560 hardware watchdog (500 ms).
     wdt_enable(WDT_TIMEOUT);
@@ -1115,12 +1215,8 @@ void loop() {
     updateButtons(now);
     updateQsSwitch(now);
 
-    // Fuel pulse handling (non-blocking, driven by ISR flags)
-    serviceFuel();
-    serviceFuelOutputs();
-
-    // Spark scheduling / coil output state machine
-    serviceIgnition();
+    // Update RPM, stall guard, and atomic live trim/dwell cache for Timer1/Timer3 ISRs
+    updateEngineTimingCache();
 
     // LCD refresh at ~5 Hz (flicker-free, no clear())
     static uint32_t lastLcdUpdate = 0;

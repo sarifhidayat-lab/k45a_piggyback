@@ -10,7 +10,7 @@ Firmware dan panduan perangkat keras **Piggyback ECU bahan bakar & pengapian** d
 
 ## Fitur Utama
 
-- **Kendali Bahan Bakar & Pengapian Non-Blocking:** Menggunakan interupsi eksternal (`D2` / `INT4` untuk injektor, `D3` / `INT5` untuk pengapian) melalui isolasi optocoupler **PC817**, dengan pembacaan atomik dan timing tahan *rollover* `micros()`.
+- **Kendali Bahan Bakar & Pengapian Berbasis Hardware Timer:** Menggunakan interupsi eksternal (`D2`/`INT4`, `D3`/`INT5`) + **Timer1** (0,5 µs/tick, *instant passthrough + tail extension* tanpa *phase lag*) dan **Timer3** (4 µs/tick, *passthrough* < 1500 RPM anti-*kickback*), sehingga pemotongan injektor dan koil 100% kebal terhadap jeda I2C LCD/microSD/EEPROM.
 - **4 Mode Berkendara dengan Map RPM Terpisah:** `ECO`, `STR` (Street), `SPT` (Sport), dan `RCE` (Race). Persentase bahan bakar dan *offset* pengapian diskalakan halus mengikuti RPM langsung menggunakan kurva terpisah per mode yang dibaca dari file **`rpm_map.csv`** di kartu microSD (hingga 16 titik RPM per mode).
 - **Upshift Quickshifter DIY:** Mendukung microswitch ke GND pada `A7` dengan debounce 20 ms, jendela cut 40–100 ms (`qsCutMs`), syarat `RPM > 3500` & `TPS > 15%` (nonaktif di mode `ECO`), serta *post-shift lockout* 350 ms.
 - **Penyimpanan EEPROM Tervalidasi:** Pengaturan 4 mode & `qsCutMs` disimpan di EEPROM lengkap dengan *magic byte*, versi, dan *XOR checksum* (otomatis memuat default jika EEPROM kosong/korup).
@@ -29,8 +29,8 @@ Firmware dan panduan perangkat keras **Piggyback ECU bahan bakar & pengapian** d
 | **RACE** | `RCE` | `+13%` | `+2°` | Aktif | Agresif penuh di 8000 RPM (`fuel` 10→100%, `spark` 0→100%→70%) |
 
 **Batas Pengaman Keras (*Hard Clamps*):**
-- Bahan bakar: `0% .. +100%` (mode `ECO` `0%` meneruskan pulsa standar tanpa pemotongan).
-- Pengapian: `-4° .. +3°` dengan dwell induktif aman ~3,0 ms (dibatasi maks. `period/3`).
+- Bahan bakar: `0% .. +35%` (mode `ECO` `0%` meneruskan pulsa standar tanpa pemotongan; batas buka keras 30 ms anti-*hydrolock*).
+- Pengapian: `-4° .. +3°` dengan dwell induktif aman ~3,0 ms (3,6 ms saat aki < 11 V, maks. `period/3`), *passthrough* di bawah 1500 RPM, filter EMI > 13.600 RPM, dan *advance* otomatis nol jika sensor ECT bermasalah.
 - Quickshifter cut: `40 .. 100 ms` (default `65 ms`).
 - Ganti mode hanya diizinkan saat **TPS < 10% atau RPM < 2500**.
 
@@ -108,7 +108,7 @@ Contoh pada mode **RACE (`RCE`)** dengan setelan bawaan puncak **`+13%` fuel** d
 | 8000–10000 | 100% | **+13,0%** *(puncak)* | 100% | **+2,0°** *(puncak)* |
 | 11000 | 100% | **+13,0%** | 70% | **+1,4°** *(taper redline)* |
 
-> **Catatan:** `+13%` dan `+2°` hanya **nilai puncak default** untuk mode `RCE`. Nilai puncak tiap mode dapat dinaikkan/diturunkan sesuai batas pengaman keras (**Fuel `0..+100%`**, **Spark `-4°..+3°`**) melalui tombol `D6–D8` (Edit Mode) atau perintah Serial CLI `SET <mode> <fuel> <spark>` lalu `SAVE` — kurva di `rpm_map.csv` akan otomatis menskalakan dari nilai puncak baru tersebut.
+> **Catatan:** `+13%` dan `+2°` hanya **nilai puncak default** untuk mode `RCE`. Nilai puncak tiap mode dapat dinaikkan/diturunkan sesuai batas pengaman keras (**Fuel `0..+35%`**, **Spark `-4°..+3°`**) melalui tombol `D6–D8` (Edit Mode) atau perintah Serial CLI `SET <mode> <fuel> <spark>` lalu `SAVE` — kurva di `rpm_map.csv` akan otomatis menskalakan dari nilai puncak baru tersebut.
 
 ## Perintah Serial CLI (115200 baud)
 

@@ -47,6 +47,7 @@ SESSION_GAP_MS = 5000.0    # gap > 5 s or ms reset starts a new ride session
 LOW_VBATT_V = 11.0         # low battery warning threshold
 HIGH_DUTY_PCT = 85.0       # injector duty cycle warning threshold
 MAX_LEAN_BONUS_PCT = 8     # cap per-mode lean enrichment recommendation
+MAX_FUEL_PCT = 35          # matches firmware FUEL_MAX_PCT hard safety clamp
 
 DEFAULT_MODE_FUEL = {"ECO": 0, "STR": 6, "SPT": 10, "RCE": 13}
 
@@ -189,7 +190,7 @@ def summarize(df):
         lean_bonus = min(lean_events, MAX_LEAN_BONUS_PCT)
         decel_count = int((sub["accel"] < DECEL_SLOPE_RPS).sum())
         rec = int(round(base + 2 + lean_bonus + (1 if decel_count > 0 else 0)))
-        rec = max(0, min(100, rec))
+        rec = max(0, min(MAX_FUEL_PCT, rec))
 
         lines.append("%-6s %6d %7.1f %7d %10d %13s %11d %11d %12d" % (
             mode, len(sub), dur_s, max_rpm, round(base),

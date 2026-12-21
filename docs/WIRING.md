@@ -16,7 +16,8 @@ Target: **Honda CBR150R K45A** (1 silinder, 4-tak PGM-FI, sistem kelistrikan 12 
 - **Target MCU:** Arduino Mega 2560 (ATmega2560, logika 5 V, 16 MHz, 256 KB flash, 8 KB SRAM, 4 KB EEPROM).
 - **Kendaraan:** Honda CBR150R K45A (1 silinder, 4-tak PGM-FI, sistem 12 V, koil pengapian induktif, injektor impedansi tinggi).
 - **Mode berkendara:** `ECO` (bahan bakar 0%, pengapian -2°, QS nonaktif), `STREET` (+6%, 0°), `SPORT` (+10%, +1°), `RACE` (+13%, +2°); quickshifter aktif pada `STREET`/`SPORT`/`RACE`; tiap mode memiliki kurva map RPM terpisah (`rpm_map.csv`).
-- **Batas pengaman keras (*hard clamp*):** bahan bakar `0..+100%`, pengapian `-4..+3°`, `qsCutMs` `40..100 ms`.
+- **Batas pengaman keras (*hard clamp*):** bahan bakar `0..+35%`, pengapian `-4..+3°`, `qsCutMs` `40..100 ms`.
+- **Proteksi Hardware Timer & Anti-Kickback:** pemotongan injektor (`D4`) memakai **Timer1** (0,5 µs/tick, *instant passthrough + tail extension*, batas keras 30 ms), dan dwell/percikan koil (`D5`) memakai **Timer3** (4 µs/tick, *passthrough* langsung di bawah 1500 RPM, filter *glitch* > 13.600 RPM, batas dwell darurat 8 ms).
 - **Kunci keamanan ganti mode:** hanya diizinkan saat `TPS < 10%` atau `RPM < 2500`.
 - Tanpa auto-blipper dan tanpa aktuator throttle.
 
@@ -122,14 +123,14 @@ Keluaran ECU standar memiliki *noise* tinggi, pulsa cepat, dan lonjakan tegangan
 - Gate (Pin 1) → `220 Ω` → `D4`; Gate → `10 kΩ` → `GND` (menjaga MOSFET tetap OFF saat reset).
 - Drain (Pin 2) → sisi ground kumparan injektor; Source (Pin 3) → **GND Daya**.
 - Pasang dioda flyback **`1N4007`** atau **TVS >= 100 V** **paralel dengan kumparan injektor** (Katoda ke `+12 V`, Anoda ke Drain). Jangan gunakan `1N5819` (40 V).
-- Firmware menskalakan `fuelPct` mode aktif mengikuti kurva RPM di `rpm_map.csv` (`t_cmd = t_in * (10000 + fuelPct * scalePct) / 10000`).
+- Firmware memakai mode ***instant passthrough + tail extension***: `D4` langsung `HIGH` seketika saat `D2` turun `LOW` (0 µs *phase lag*), lalu diperpanjang tepat sebesar `t_extra` menggunakan **Hardware Timer1** (0,5 µs/tick, kebal terhadap *blocking* LCD/SD/EEPROM) dengan batas keras 30 ms untuk mencegah *hydrolock*.
 
 ### Driver Koil Pengapian (`D5` → ISL9V3040P3 IGBT)
 - Gate (Pin 1) → `330 Ω` → `D5`; Gate → `10 kΩ` → `GND`.
 - Collector (Pin 2) → sisi ground primer koil; Emitter (Pin 3) → **GND Daya**.
 - **Jangan pasang dioda biasa paralel koil primer** karena akan memotong tegangan balik dan melemahkan percikan busi — **ISL9V3040P3** sudah memiliki clamp internal ~400 V.
 - Jika memakai heatsink, wajib gunakan isolator (*mica/silpad* + *bushing*) karena tab logam belakang terhubung ke **Collector**!
-- `D5 HIGH` = mengisi koil (*dwell* ~3,0 ms nominal, dibatasi maks. `period/3`); transisi `HIGH → LOW` = percikan busi.
+- Di bawah **1500 RPM** (saat starter/idle), `D5` berjalan dalam mode ***passthrough* langsung** dari ECU standar dengan batas dwell darurat 8 ms (anti-*kickback* saat starter). Di atas 1500 RPM, dwell (~3,0 ms nominal, otomatis 3,6 ms saat aki < 11 V, maks. `period/3`) dan momen percikan dijadwalkan oleh **Hardware Timer3** (4 µs/tick), serta *spark advance* otomatis dinonaktifkan jika sensor ECT bermasalah.
 
 ---
 
