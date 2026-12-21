@@ -23,10 +23,10 @@ Firmware dan panduan perangkat keras **Piggyback ECU bahan bakar & pengapian** d
 
 | Mode | Kode LCD | Fuel Puncak | Spark Puncak | Quickshifter | Karakter Map RPM Default (`rpm_map.csv`) |
 |---|---|---:|---:|---|---|
-| **ECO** | `ECO` | `0%` | `-2°` | Nonaktif | Konservatif (`fuel` 0→80%, `spark` 0→100%→80%) |
-| **STREET** | `STR` | `+6%` | `0°` | Aktif | Harian halus (`fuel` 0→100%, `spark` 0→100%→50%) |
-| **SPORT** | `SPT` | `+10%` | `+1°` | Aktif | Responsif di RPM menengah (`fuel` 0→100%, `spark` 0→100%→60%) |
-| **RACE** | `RCE` | `+13%` | `+2°` | Aktif | Agresif penuh di 8000 RPM (`fuel` 10→100%, `spark` 0→100%→70%) |
+| **ECO** | `ECO` | `0%` | `-2°` | Nonaktif | Konservatif (`fuel` 0→80%, `spark` 0→100%→50%) |
+| **STREET** | `STR` | `+6%` | `0°` | Aktif | Harian halus (`fuel` 0→100%, `spark` 0→100%→0% @12k) |
+| **SPORT** | `SPT` | `+10%` | `+1°` | Aktif | Responsif di RPM menengah (`fuel` 0→100%, `spark` 0→100%→0% @12k) |
+| **RACE** | `RCE` | `+13%` | `+2°` | Aktif | Agresif penuh di 8000 RPM (`fuel` 10→100%, `spark` 0→100%→0% @12k) |
 
 **Batas Pengaman Keras (*Hard Clamps*):**
 - Bahan bakar: `0% .. +35%` (mode `ECO` `0%` meneruskan pulsa standar tanpa pemotongan; batas buka keras 30 ms anti-*hydrolock*).
@@ -84,7 +84,8 @@ STR,4000,35,20
 STR,6000,65,55
 STR,8000,85,85
 STR,10000,100,100
-STR,11000,100,50
+STR,11500,100,50
+STR,12000,100,0
 ```
 
 Setelah mengedit kartu microSD, pasang kembali dan reboot Mega 2560 atau kirim perintah `RELOAD` lewat Serial CLI (saat RPM/TPS rendah).
@@ -106,7 +107,8 @@ Contoh pada mode **RACE (`RCE`)** dengan setelan bawaan puncak **`+13%` fuel** d
 | 4000 | 65% | **+8,5%** | 50% | **+1,0°** |
 | 6000 | 90% | **+11,7%** | 85% | **+1,7°** |
 | 8000–10000 | 100% | **+13,0%** *(puncak)* | 100% | **+2,0°** *(puncak)* |
-| 11000 | 100% | **+13,0%** | 70% | **+1,4°** *(taper redline)* |
+| 11500 *(redline)* | 100% | **+13,0%** | 70% | **+1,4°** *(taper redline)* |
+| 12000 *(limiter)* | 100% | **+13,0%** | 0% | **0,0°** *(aman di limiter)* |
 
 > **Catatan:** `+13%` dan `+2°` hanya **nilai puncak default** untuk mode `RCE`. Nilai puncak tiap mode dapat dinaikkan/diturunkan sesuai batas pengaman keras (**Fuel `0..+35%`**, **Spark `-4°..+3°`**) melalui tombol `D6–D8` (Edit Mode) atau perintah Serial CLI `SET <mode> <fuel> <spark>` lalu `SAVE` — kurva di `rpm_map.csv` akan otomatis menskalakan dari nilai puncak baru tersebut.
 
@@ -138,7 +140,7 @@ python tools/analyze_logs.py piggyback.csv --out ringkasan.txt
 Skrip ini menghasilkan:
 - Deteksi sesi berkendara otomatis (jeda > 5 detik / *power-cycle*) dan penyaringan baris korup.
 - Ringkasan per mode (durasi, maks. RPM, distribusi O2 L/S/R, jumlah kejadian *lean*, *decel* mengecualikan *quickshifter cut*, dan rekomendasi `fuelPct`).
-- Rincian **per mode × rentang RPM** yang sejajar dengan titik `rpm_map.csv` (`<=2000` hingga `>11000` RPM), termasuk persentase pemanjangan pulsa injektor (`stretch%`) dan *peak duty cycle*.
+- Rincian **per mode × rentang RPM** yang sejajar dengan titik `rpm_map.csv` (`<=2000` hingga `>12000` RPM, mencakup redline `11.500` & limiter `12.000` RPM), termasuk persentase pemanjangan pulsa injektor (`stretch%`) dan *peak duty cycle*.
 - Diagnostik kesehatan kelistrikan & sensor (aki min/rata-rata/maks, fault ECT, kejadian quickshifter, dan anomali pulsa injektor).
 
 ## Pengkabelan & Kebutuhan Perangkat Keras

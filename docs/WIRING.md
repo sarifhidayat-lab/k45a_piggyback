@@ -14,7 +14,7 @@ Target: **Honda CBR150R K45A** (1 silinder, 4-tak PGM-FI, sistem kelistrikan 12 
 
 ### Ringkasan Sistem & Batas Operasi
 - **Target MCU:** Arduino Mega 2560 (ATmega2560, logika 5 V, 16 MHz, 256 KB flash, 8 KB SRAM, 4 KB EEPROM).
-- **Kendaraan:** Honda CBR150R K45A (1 silinder, 4-tak PGM-FI, sistem 12 V, koil pengapian induktif, injektor impedansi tinggi).
+- **Kendaraan:** Honda CBR150R K45A (1 silinder, 4-tak PGM-FI, sistem 12 V, koil pengapian induktif, injektor impedansi tinggi, **redline 11.500 RPM**, **limiter standar 12.000 RPM**).
 - **Mode berkendara:** `ECO` (bahan bakar 0%, pengapian -2°, QS nonaktif), `STREET` (+6%, 0°), `SPORT` (+10%, +1°), `RACE` (+13%, +2°); quickshifter aktif pada `STREET`/`SPORT`/`RACE`; tiap mode memiliki kurva map RPM terpisah (`rpm_map.csv`).
 - **Batas pengaman keras (*hard clamp*):** bahan bakar `0..+35%`, pengapian `-4..+3°`, `qsCutMs` `40..100 ms`.
 - **Proteksi Hardware Timer & Anti-Kickback:** pemotongan injektor (`D4`) memakai **Timer1** (0,5 µs/tick, *instant passthrough + tail extension*, batas keras 30 ms), dan dwell/percikan koil (`D5`) memakai **Timer3** (4 µs/tick, *passthrough* langsung di bawah 1500 RPM, filter *glitch* > 13.600 RPM, batas dwell darurat 8 ms).

@@ -146,25 +146,26 @@ static const ModeProfile MODES[RIDE_MODE_COUNT] = {
     { "RCE",   "RCE",  13,   2,  true  }
 };
 
-// Default RPM scaling breakpoints per ride mode (Honda CBR150R K45A: ~1400 idle, ~11000 redline).
+// Default RPM scaling breakpoints per ride mode
+// (Honda CBR150R K45A: ~1400 idle, 11500 redline, 12000 stock limiter).
 // Overridden at boot by editable SD_RPM_MAP_PATH ("rpm_map.csv") on the microSD card.
 // Each of the 4 ride modes (ECO/STR/SPT/RCE) has its own independent RPM curve (0..100 % scale).
 #define RPM_BIN_MAX           16
-#define DEFAULT_RPM_BIN_COUNT 6
+#define DEFAULT_RPM_BIN_COUNT 7
 static const uint16_t DEFAULT_RPM_BINS[DEFAULT_RPM_BIN_COUNT] = {
-    2000, 4000, 6000, 8000, 10000, 11000
+    2000, 4000, 6000, 8000, 10000, 11500, 12000
 };
 static const uint8_t DEFAULT_RPM_FUEL_SCALE[RIDE_MODE_COUNT][DEFAULT_RPM_BIN_COUNT] = {
-    {  0, 20, 40,  60,  80,  80 },  // ECO: conservative
-    {  0, 35, 65,  85, 100, 100 },  // STR: smooth street
-    {  0, 50, 80,  95, 100, 100 },  // SPT: brisk mid-range
-    { 10, 65, 90, 100, 100, 100 }   // RCE: aggressive ramp
+    {  0, 20, 40,  60,  80,  80,  80 },  // ECO: conservative
+    {  0, 35, 65,  85, 100, 100, 100 },  // STR: smooth street
+    {  0, 50, 80,  95, 100, 100, 100 },  // SPT: brisk mid-range
+    { 10, 65, 90, 100, 100, 100, 100 }   // RCE: aggressive ramp
 };
 static const uint8_t DEFAULT_RPM_SPARK_SCALE[RIDE_MODE_COUNT][DEFAULT_RPM_BIN_COUNT] = {
-    { 0, 30, 60,  85, 100, 80 },    // ECO
-    { 0, 20, 55,  85, 100, 50 },    // STR
-    { 0, 35, 75,  95, 100, 60 },    // SPT
-    { 0, 50, 85, 100, 100, 70 }     // RCE
+    { 0, 30, 60,  85, 100,  80,  50 },   // ECO
+    { 0, 20, 55,  85, 100,  50,   0 },   // STR (taper to stock at 12000 limiter)
+    { 0, 35, 75,  95, 100,  60,   0 },   // SPT
+    { 0, 50, 85, 100, 100,  70,   0 }    // RCE
 };
 
 // Hard safety clamps.
