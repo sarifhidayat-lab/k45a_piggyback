@@ -1,0 +1,195 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <style>
+      .title { font-size: 22px; font-weight: 700; fill: #ffffff; }
+      .panel-hdr { font-size: 16px; font-weight: 700; fill: #ffffff; }
+      .lbl { font-size: 13px; font-weight: 600; fill: #1e293b; }
+      .lbl-sm { font-size: 11.5px; fill: #334155; }
+      .lbl-red { font-size: 13px; font-weight: 700; fill: #b91c1c; }
+      .lbl-grn { font-size: 12px; font-weight: 700; fill: #166534; }
+      .lbl-amb { font-size: 12px; font-weight: 700; fill: #92400e; }
+      .wire-sig { stroke: #d97706; stroke-width: 2.5; fill: none; }
+      .wire-12v { stroke: #dc2626; stroke-width: 2.8; fill: none; }
+      .wire-gnd { stroke: #0f172a; stroke-width: 2.5; fill: none; }
+      .wire-drn { stroke: #2563eb; stroke-width: 2.8; fill: none; }
+      .comp { fill: #ffffff; stroke: #1e293b; stroke-width: 2; }
+    </style>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1280" height="720" fill="#f8fafc"/>
+
+  <!-- Header -->
+  <rect x="20" y="16" width="1240" height="54" rx="10" fill="#0f2942"/>
+  <text x="640" y="50" text-anchor="middle" class="title">DETAIL RANGKAIAN DRIVER OUTPUT: INJEKTOR (D4) &amp; KOIL PENGAPIAN (D5)</text>
+
+  <!-- LEFT PANEL: INJECTOR DRIVER -->
+  <rect x="20" y="88" width="608" height="612" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <rect x="20" y="88" width="608" height="38" rx="10" fill="#0369a1"/>
+  <rect x="20" y="112" width="608" height="14" fill="#0369a1"/>
+  <text x="324" y="113" text-anchor="middle" class="panel-hdr">1. DRIVER INJEKTOR BAHAN BAKAR (D4 → IRLZ44N)</text>
+
+  <!-- Mega D4 Block -->
+  <rect x="44" y="340" width="110" height="64" rx="6" fill="#1d4ed8"/>
+  <text x="99" y="368" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Mega 2560</text>
+  <text x="99" y="388" text-anchor="middle" fill="#dbeafe" font-size="12" font-weight="600">D4 (Aktif HIGH)</text>
+
+  <!-- Gate wire + 220 Ohm -->
+  <line x1="154" y1="372" x2="195" y2="372" class="wire-sig"/>
+  <rect x="195" y="360" width="64" height="24" rx="3" class="comp"/>
+  <text x="227" y="352" text-anchor="middle" class="lbl">220 Ω</text>
+  <line x1="259" y1="372" x2="340" y2="372" class="wire-sig"/>
+
+  <!-- 10k Pull-down to GND -->
+  <circle cx="292" cy="372" r="4" fill="#d97706"/>
+  <line x1="292" y1="372" x2="292" y2="412" class="wire-gnd"/>
+  <rect x="280" y="412" width="24" height="58" rx="3" class="comp"/>
+  <text x="266" y="446" text-anchor="end" class="lbl">10 kΩ</text>
+  <text x="266" y="462" text-anchor="end" class="lbl-sm">Pull-down</text>
+  <line x1="292" y1="470" x2="292" y2="500" class="wire-gnd"/>
+  <line x1="278" y1="500" x2="306" y2="500" class="wire-gnd"/>
+  <line x1="283" y1="506" x2="301" y2="506" class="wire-gnd"/>
+  <line x1="288" y1="512" x2="296" y2="512" class="wire-gnd"/>
+  <text x="292" y="528" text-anchor="middle" class="lbl-sm">GND</text>
+
+  <!-- MOSFET IRLZ44N Box -->
+  <rect x="340" y="330" width="128" height="90" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2.5"/>
+  <text x="404" y="356" text-anchor="middle" class="lbl">IRLZ44N</text>
+  <text x="404" y="374" text-anchor="middle" class="lbl-sm">Logic-Level MOSFET</text>
+  <text x="352" y="398" class="lbl-sm">G (Pin 1)</text>
+  <text x="404" y="344" text-anchor="middle" class="lbl-sm" dy="-18">D (Pin 2)</text>
+  <text x="404" y="436" text-anchor="middle" class="lbl-sm">S (Pin 3)</text>
+
+  <!-- Source to Power GND -->
+  <line x1="404" y1="420" x2="404" y2="500" class="wire-gnd"/>
+  <line x1="386" y1="500" x2="422" y2="500" class="wire-gnd"/>
+  <line x1="392" y1="507" x2="416" y2="507" class="wire-gnd"/>
+  <line x1="398" y1="514" x2="410" y2="514" class="wire-gnd"/>
+  <text x="404" y="532" text-anchor="middle" class="lbl">GND Daya (ke Negatif Aki)</text>
+
+  <!-- Drain up to Injector -->
+  <line x1="404" y1="330" x2="404" y2="275" class="wire-drn"/>
+  <rect x="354" y="195" width="100" height="80" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+  <text x="404" y="230" text-anchor="middle" class="lbl">Kumparan</text>
+  <text x="404" y="248" text-anchor="middle" class="lbl">Injektor</text>
+  <text x="404" y="264" text-anchor="middle" class="lbl-sm">(~12 Ω)</text>
+
+  <!-- +12V Supply -->
+  <line x1="404" y1="195" x2="404" y2="156" class="wire-12v"/>
+  <line x1="350" y1="156" x2="545" y2="156" class="wire-12v"/>
+  <text x="450" y="148" text-anchor="middle" class="lbl-red">+12V Kontak ON (Sekering)</text>
+
+  <!-- Flyback Diode 1N4007 / TVS PARALLEL ACROSS INJECTOR -->
+  <circle cx="404" cy="176" r="4" fill="#dc2626"/>
+  <circle cx="404" cy="295" r="4" fill="#2563eb"/>
+  <polyline points="404,176 520,176 520,220" class="wire-12v"/>
+  <polyline points="404,295 520,295 520,252" class="wire-drn"/>
+  <!-- Diode symbol pointing UP (Cathode to +12V) -->
+  <polygon points="507,252 533,252 520,224" fill="#16a34a" stroke="#14532d" stroke-width="2"/>
+  <line x1="507" y1="224" x2="533" y2="224" stroke="#14532d" stroke-width="3"/>
+  <text x="540" y="226" class="lbl-grn">Katoda (+12V)</text>
+  <text x="540" y="244" class="lbl">1N4007</text>
+  <text x="540" y="260" class="lbl-sm">/ TVS ≥100V</text>
+
+  <!-- TO-220 Pinout Inset IRLZ44N -->
+  <rect x="44" y="150" width="176" height="118" rx="8" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="132" y="170" text-anchor="middle" class="lbl">Pinout IRLZ44N (Tampak Depan)</text>
+  <rect x="96" y="182" width="72" height="44" rx="3" fill="#334155"/>
+  <circle cx="132" cy="194" r="6" fill="#cbd5e1"/>
+  <line x1="108" y1="226" x2="108" y2="246" stroke="#475569" stroke-width="4"/>
+  <line x1="132" y1="226" x2="132" y2="246" stroke="#475569" stroke-width="4"/>
+  <line x1="156" y1="226" x2="156" y2="246" stroke="#475569" stroke-width="4"/>
+  <text x="108" y="261" text-anchor="middle" class="lbl-sm">1:G</text>
+  <text x="132" y="261" text-anchor="middle" class="lbl-sm">2:D</text>
+  <text x="156" y="261" text-anchor="middle" class="lbl-sm">3:S</text>
+
+  <!-- Green Callout -->
+  <rect x="44" y="560" width="560" height="116" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.8"/>
+  <text x="60" y="584" class="lbl-grn">✓ Penting untuk Driver Injektor (D4):</text>
+  <text x="60" y="606" class="lbl-sm">• Pasang dioda 1N4007 (atau TVS ≥100V) PARALEL dengan kumparan injektor (Katoda ke +12V, Anoda ke Drain).</text>
+  <text x="60" y="626" class="lbl-sm">• Jangan pakai 1N5819 (rating hanya 40V, rawan tembus oleh lonjakan induktif injektor).</text>
+  <text x="60" y="646" class="lbl-sm">• Pull-down 10 kΩ dari Gate ke GND menjaga injektor tetap tertutup saat Mega 2560 booting/reset.</text>
+  <text x="60" y="666" class="lbl-sm">• Tarik GND Daya (Source) langsung ke negatif aki / titik Star-Ground (pisahkan dari GND sensor).</text>
+
+  <!-- RIGHT PANEL: IGNITION COIL DRIVER -->
+  <rect x="652" y="88" width="608" height="612" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <rect x="652" y="88" width="608" height="38" rx="10" fill="#b45309"/>
+  <rect x="652" y="112" width="608" height="14" fill="#b45309"/>
+  <text x="956" y="113" text-anchor="middle" class="panel-hdr">2. DRIVER KOIL PENGAPIAN (D5 → ISL9V3040P3 IGBT)</text>
+
+  <!-- Mega D5 Block -->
+  <rect x="676" y="340" width="110" height="64" rx="6" fill="#1d4ed8"/>
+  <text x="731" y="368" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Mega 2560</text>
+  <text x="731" y="388" text-anchor="middle" fill="#dbeafe" font-size="12" font-weight="600">D5 (Aktif HIGH)</text>
+
+  <!-- Gate wire + 330 Ohm -->
+  <line x1="786" y1="372" x2="827" y2="372" class="wire-sig"/>
+  <rect x="827" y="360" width="64" height="24" rx="3" class="comp"/>
+  <text x="859" y="352" text-anchor="middle" class="lbl">330 Ω</text>
+  <line x1="891" y1="372" x2="972" y2="372" class="wire-sig"/>
+
+  <!-- 10k Pull-down to GND -->
+  <circle cx="924" cy="372" r="4" fill="#d97706"/>
+  <line x1="924" y1="372" x2="924" y2="412" class="wire-gnd"/>
+  <rect x="912" y="412" width="24" height="58" rx="3" class="comp"/>
+  <text x="898" y="446" text-anchor="end" class="lbl">10 kΩ</text>
+  <text x="898" y="462" text-anchor="end" class="lbl-sm">Pull-down</text>
+  <line x1="924" y1="470" x2="924" y2="500" class="wire-gnd"/>
+  <line x1="910" y1="500" x2="938" y2="500" class="wire-gnd"/>
+  <line x1="915" y1="506" x2="933" y2="506" class="wire-gnd"/>
+  <line x1="920" y1="512" x2="928" y2="512" class="wire-gnd"/>
+  <text x="924" y="528" text-anchor="middle" class="lbl-sm">GND</text>
+
+  <!-- IGBT ISL9V3040P3 Box -->
+  <rect x="972" y="330" width="144" height="90" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="2.5"/>
+  <text x="1044" y="354" text-anchor="middle" class="lbl">ISL9V3040P3</text>
+  <text x="1044" y="372" text-anchor="middle" class="lbl-sm">Ignition IGBT (~400V)</text>
+  <text x="984" y="398" class="lbl-sm">G (Pin 1)</text>
+  <text x="1044" y="324" text-anchor="middle" class="lbl-sm">C (Pin 2)</text>
+  <text x="1044" y="436" text-anchor="middle" class="lbl-sm">E (Pin 3)</text>
+
+  <!-- Emitter to Power GND -->
+  <line x1="1044" y1="420" x2="1044" y2="500" class="wire-gnd"/>
+  <line x1="1026" y1="500" x2="1062" y2="500" class="wire-gnd"/>
+  <line x1="1032" y1="507" x2="1056" y2="507" class="wire-gnd"/>
+  <line x1="1038" y1="514" x2="1050" y2="514" class="wire-gnd"/>
+  <text x="1044" y="532" text-anchor="middle" class="lbl">GND Daya (ke Negatif Aki)</text>
+
+  <!-- Collector up to Ignition Coil -->
+  <line x1="1044" y1="330" x2="1044" y2="275" class="wire-drn"/>
+  <rect x="984" y="195" width="120" height="80" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+  <text x="1044" y="226" text-anchor="middle" class="lbl">Koil Pengapian</text>
+  <text x="1044" y="244" text-anchor="middle" class="lbl-sm">Primer (Induktif)</text>
+  <text x="1044" y="262" text-anchor="middle" class="lbl-sm">Sekunder → Busi</text>
+
+  <!-- +12V Supply -->
+  <line x1="1044" y1="195" x2="1044" y2="156" class="wire-12v"/>
+  <line x1="960" y1="156" x2="1220" y2="156" class="wire-12v"/>
+  <text x="1090" y="148" text-anchor="middle" class="lbl-red">+12V Kontak ON (Sekering)</text>
+
+  <!-- No external diode badge -->
+  <rect x="1116" y="206" width="126" height="62" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <text x="1179" y="226" text-anchor="middle" class="lbl-amb">Tanpa Dioda Luar</text>
+  <text x="1179" y="244" text-anchor="middle" class="lbl-sm">Clamp internal</text>
+  <text x="1179" y="259" text-anchor="middle" class="lbl-sm">~400V di IGBT</text>
+
+  <!-- TO-220 Pinout Inset ISL9V3040P3 -->
+  <rect x="676" y="150" width="192" height="118" rx="8" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="772" y="170" text-anchor="middle" class="lbl">Pinout ISL9V3040P3 (Depan)</text>
+  <rect x="736" y="182" width="72" height="44" rx="3" fill="#334155"/>
+  <circle cx="772" cy="194" r="6" fill="#cbd5e1"/>
+  <line x1="748" y1="226" x2="748" y2="246" stroke="#475569" stroke-width="4"/>
+  <line x1="772" y1="226" x2="772" y2="246" stroke="#475569" stroke-width="4"/>
+  <line x1="796" y1="226" x2="796" y2="246" stroke="#475569" stroke-width="4"/>
+  <text x="748" y="261" text-anchor="middle" class="lbl-sm">1:G</text>
+  <text x="772" y="261" text-anchor="middle" class="lbl-sm">2:C</text>
+  <text x="796" y="261" text-anchor="middle" class="lbl-sm">3:E</text>
+
+  <!-- Amber Callout -->
+  <rect x="676" y="560" width="560" height="116" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+  <text x="692" y="584" class="lbl-amb">⚠ Penting untuk Driver Koil Pengapian (D5):</text>
+  <text x="692" y="606" class="lbl-sm">• JANGAN pasang dioda biasa paralel koil primer — akan memotong tegangan balik &amp; melemahkan busi.</text>
+  <text x="692" y="626" class="lbl-sm">• D5 HIGH = mengisi koil (dwell ~3,0 ms aman, maks. period/3); transisi HIGH → LOW = percikan busi.</text>
+  <text x="692" y="646" class="lbl-sm">• Pasang heatsink kecil berisolasi (mica/silpad) pada ISL9V3040P3 (tab logam terhubung ke Kolektor!).</text>
+  <text x="692" y="666" class="lbl-sm">• Quickshifter cut menahan D5 di LOW selama qsCutMs (40–100 ms) sehingga koil tidak memercik.</text>
+</svg>

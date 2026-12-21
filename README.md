@@ -1,5 +1,9 @@
 # Piggyback ECU — Arduino Mega 2560 (Honda CBR150R K45A)
 
+<p align="center">
+  <img src="./docs/cbr150r_k45a.png" alt="Honda CBR150R K45A" width="320" />
+</p>
+
 Firmware dan panduan perangkat keras **Piggyback ECU bahan bakar & pengapian** dengan **upshift quickshifter** tanpa kopling berbasis **Arduino Mega 2560 (ATmega2560, 5 V, 16 MHz)** untuk **Honda CBR150R K45A** (1 silinder, 4-tak PGM-FI, koil induktif 12 V, injektor impedansi tinggi).
 
 ![Skema Wiring Lengkap Piggyback ECU Arduino Mega 2560](./docs/wiring_lengkap.jpg)
@@ -43,9 +47,12 @@ piggyback/
 ├── tools/
 │   └── analyze_logs.py     # Skrip Python analisis log berkendara piggyback.csv
 └── docs/
-    ├── WIRING.md           # Panduan pengkabelan lengkap & Daftar Komponen (BOM)
-    ├── wiring_lengkap.jpg  # Skema wiring lengkap Arduino Mega 2560
-    └── ecu_injector_pc817.jpg # Ilustrasi identifikasi kabel injektor & isolasi PC817
+    ├── WIRING.md                 # Panduan pengkabelan lengkap, BOM, uji meja & troubleshooting
+    ├── cbr150r_k45a.png          # Foto motor target Honda CBR150R K45A
+    ├── wiring_lengkap.jpg        # Skema wiring lengkap Arduino Mega 2560
+    ├── ecu_injector_pc817.jpg    # Ilustrasi identifikasi kabel injektor & isolasi PC817
+    ├── driver_output_detail.svg  # Skema detail driver injektor (D4) & koil (D5) + pinout TO-220
+    └── sensor_taps_qs_detail.svg # Skema detail tap sensor (A0-A6), quickshifter (A7) & tombol (D6-D9)
 ```
 
 ## Build & Upload (PlatformIO)

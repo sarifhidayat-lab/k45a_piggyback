@@ -1,0 +1,214 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <style>
+      .title { font-size: 22px; font-weight: 700; fill: #ffffff; }
+      .panel-hdr { font-size: 16px; font-weight: 700; fill: #ffffff; }
+      .lbl { font-size: 13px; font-weight: 600; fill: #1e293b; }
+      .lbl-sm { font-size: 11.5px; fill: #334155; }
+      .lbl-blue { font-size: 12.5px; font-weight: 700; fill: #1d4ed8; }
+      .lbl-red { font-size: 12.5px; font-weight: 700; fill: #b91c1c; }
+      .wire-sig { stroke: #2563eb; stroke-width: 2.5; fill: none; }
+      .wire-5v { stroke: #dc2626; stroke-width: 2.5; fill: none; }
+      .wire-gnd { stroke: #0f172a; stroke-width: 2.2; fill: none; }
+      .comp { fill: #ffffff; stroke: #1e293b; stroke-width: 2; }
+    </style>
+  </defs>
+
+  <rect width="1280" height="720" fill="#f8fafc"/>
+  <rect x="20" y="16" width="1240" height="54" rx="10" fill="#0f2942"/>
+  <text x="640" y="50" text-anchor="middle" class="title">DETAIL RANGKAIAN TAP SENSOR (A0–A6), QUICKSHIFTER (A7) &amp; TOMBOL (D6–D9)</text>
+
+  <!-- LEFT PANEL: ANALOG SENSOR TAPS -->
+  <rect x="20" y="88" width="608" height="612" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <rect x="20" y="88" width="608" height="38" rx="10" fill="#1d4ed8"/>
+  <rect x="20" y="112" width="608" height="14" fill="#1d4ed8"/>
+  <text x="324" y="113" text-anchor="middle" class="panel-hdr">1. TAP SENSOR STANDAR &amp; PEMBAGI TEGANGAN AKI (A0, A2, A3, A6)</text>
+
+  <!-- Row 1: TPS A0 -->
+  <text x="42" y="166" class="lbl">TPS K45A (0–5 V)</text>
+  <text x="42" y="183" class="lbl-sm">0 V tutup → 5 V gas penuh</text>
+  <line x1="196" y1="168" x2="245" y2="168" class="wire-sig"/>
+  <rect x="245" y="156" width="64" height="24" rx="3" class="comp"/>
+  <text x="277" y="150" text-anchor="middle" class="lbl">1 kΩ</text>
+  <line x1="309" y1="168" x2="480" y2="168" class="wire-sig"/>
+  <circle cx="385" cy="168" r="4" fill="#2563eb"/>
+  <line x1="385" y1="168" x2="385" y2="196" class="wire-gnd"/>
+  <line x1="372" y1="196" x2="398" y2="196" stroke="#0f172a" stroke-width="2.5"/>
+  <line x1="372" y1="204" x2="398" y2="204" stroke="#0f172a" stroke-width="2.5"/>
+  <line x1="385" y1="204" x2="385" y2="220" class="wire-gnd"/>
+  <line x1="375" y1="220" x2="395" y2="220" class="wire-gnd"/>
+  <text x="404" y="206" class="lbl-sm">100 nF → GND</text>
+  <rect x="480" y="152" width="124" height="32" rx="6" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="542" y="173" text-anchor="middle" class="lbl-blue">Mega A0 (TPS)</text>
+
+  <!-- Row 2: O2 A2 -->
+  <text x="42" y="276" class="lbl">O2 Narrowband (0–1 V)</text>
+  <text x="42" y="293" class="lbl-sm">&lt;0,45V Lean | &gt;0,60V Rich</text>
+  <line x1="196" y1="278" x2="245" y2="278" class="wire-sig"/>
+  <rect x="245" y="266" width="64" height="24" rx="3" class="comp"/>
+  <text x="277" y="260" text-anchor="middle" class="lbl">10 kΩ</text>
+  <line x1="309" y1="278" x2="480" y2="278" class="wire-sig"/>
+  <circle cx="385" cy="278" r="4" fill="#2563eb"/>
+  <line x1="385" y1="278" x2="385" y2="306" class="wire-gnd"/>
+  <line x1="372" y1="306" x2="398" y2="306" stroke="#0f172a" stroke-width="2.5"/>
+  <line x1="372" y1="314" x2="398" y2="314" stroke="#0f172a" stroke-width="2.5"/>
+  <line x1="385" y1="314" x2="385" y2="330" class="wire-gnd"/>
+  <line x1="375" y1="330" x2="395" y2="330" class="wire-gnd"/>
+  <text x="404" y="316" class="lbl-sm">100 nF → GND</text>
+  <rect x="480" y="262" width="124" height="32" rx="6" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="542" y="283" text-anchor="middle" class="lbl-blue">Mega A2 (O2)</text>
+
+  <!-- Row 3: ECT A3 -->
+  <text x="42" y="386" class="lbl">ECT Suhu Mesin (0–5 V)</text>
+  <text x="42" y="403" class="lbl-sm">Deteksi fault open/short</text>
+  <line x1="196" y1="388" x2="245" y2="388" class="wire-sig"/>
+  <rect x="245" y="376" width="64" height="24" rx="3" class="comp"/>
+  <text x="277" y="370" text-anchor="middle" class="lbl">10 kΩ</text>
+  <line x1="309" y1="388" x2="480" y2="388" class="wire-sig"/>
+  <circle cx="385" cy="388" r="4" fill="#2563eb"/>
+  <line x1="385" y1="388" x2="385" y2="416" class="wire-gnd"/>
+  <line x1="372" y1="416" x2="398" y2="416" stroke="#0f172a" stroke-width="2.5"/>
+  <line x1="372" y1="424" x2="398" y2="424" stroke="#0f172a" stroke-width="2.5"/>
+  <line x1="385" y1="424" x2="385" y2="440" class="wire-gnd"/>
+  <line x1="375" y1="440" x2="395" y2="440" class="wire-gnd"/>
+  <text x="404" y="426" class="lbl-sm">100 nF → GND</text>
+  <rect x="480" y="372" width="124" height="32" rx="6" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="542" y="393" text-anchor="middle" class="lbl-blue">Mega A3 (ECT)</text>
+
+  <!-- Row 4: VBAT A6 -->
+  <text x="42" y="498" class="lbl-red">Aki +12V Kontak ON</text>
+  <text x="42" y="515" class="lbl-sm">Faktor bagi = 5,545</text>
+  <text x="42" y="531" class="lbl-sm">(12V → 2,16V | 14,4V → 2,60V)</text>
+  <line x1="196" y1="500" x2="245" y2="500" class="wire-5v"/>
+  <rect x="245" y="488" width="64" height="24" rx="3" class="comp"/>
+  <text x="277" y="482" text-anchor="middle" class="lbl">100 kΩ</text>
+  <line x1="309" y1="500" x2="480" y2="500" class="wire-sig"/>
+
+  <!-- 22k bottom resistor -->
+  <circle cx="348" cy="500" r="4" fill="#2563eb"/>
+  <line x1="348" y1="500" x2="348" y2="530" class="wire-gnd"/>
+  <rect x="336" y="530" width="24" height="52" rx="3" class="comp"/>
+  <text x="328" y="560" text-anchor="end" class="lbl">22 kΩ</text>
+  <line x1="348" y1="582" x2="348" y2="602" class="wire-gnd"/>
+  <line x1="336" y1="602" x2="360" y2="602" class="wire-gnd"/>
+  <text x="348" y="618" text-anchor="middle" class="lbl-sm">GND</text>
+
+  <!-- 100 nF cap -->
+  <circle cx="422" cy="500" r="4" fill="#2563eb"/>
+  <line x1="422" y1="500" x2="422" y2="544" class="wire-gnd"/>
+  <line x1="409" y1="544" x2="435" y2="544" stroke="#0f172a" stroke-width="2.5"/>
+  <line x1="409" y1="552" x2="435" y2="552" stroke="#0f172a" stroke-width="2.5"/>
+  <line x1="422" y1="552" x2="422" y2="602" class="wire-gnd"/>
+  <line x1="410" y1="602" x2="434" y2="602" class="wire-gnd"/>
+  <text x="422" y="618" text-anchor="middle" class="lbl-sm">100 nF</text>
+
+  <rect x="480" y="484" width="124" height="32" rx="6" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="542" y="505" text-anchor="middle" class="lbl-blue">Mega A6 (VBAT)</text>
+
+  <!-- Star Ground note -->
+  <rect x="42" y="638" width="562" height="44" rx="6" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="56" y="665" class="lbl-sm">Tip: Semua kapasitor 100 nF dipasang sedekat mungkin dengan pin analog Arduino Mega 2560 (GND Sinyal).</text>
+
+  <!-- RIGHT PANEL: QUICKSHIFTER & BUTTONS -->
+  <rect x="652" y="88" width="608" height="612" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <rect x="652" y="88" width="608" height="38" rx="10" fill="#0f766e"/>
+  <rect x="652" y="112" width="608" height="14" fill="#0f766e"/>
+  <text x="956" y="113" text-anchor="middle" class="panel-hdr">2. QUICKSHIFTER UPSHIFT DIY (A7) &amp; TOMBOL KONTROL (D6–D9)</text>
+
+  <!-- Quickshifter section -->
+  <text x="676" y="156" class="lbl">A. Sensor Quickshifter Upshift (Microswitch 2-Kabel)</text>
+
+  <!-- +5V pull-up 10k -->
+  <text x="860" y="182" text-anchor="middle" class="lbl-red">+5V Mega 2560</text>
+  <line x1="860" y1="188" x2="860" y2="206" class="wire-5v"/>
+  <rect x="848" y="206" width="24" height="52" rx="3" class="comp"/>
+  <text x="880" y="236" class="lbl">10 kΩ (Pull-up)</text>
+  <line x1="860" y1="258" x2="860" y2="288" class="wire-sig"/>
+
+  <!-- Node to A7 -->
+  <circle cx="860" cy="288" r="4.5" fill="#2563eb"/>
+  <line x1="860" y1="288" x2="1080" y2="288" class="wire-sig"/>
+  <rect x="1080" y="272" width="152" height="34" rx="6" fill="#ecfdf5" stroke="#0f766e" stroke-width="2"/>
+  <text x="1156" y="294" text-anchor="middle" fill="#0f766e" font-size="13" font-weight="700">Mega A7 (QS)</text>
+
+  <!-- Microswitch to GND -->
+  <line x1="860" y1="288" x2="730" y2="288" class="wire-sig"/>
+  <line x1="730" y1="288" x2="730" y2="318" class="wire-gnd"/>
+  <circle cx="730" cy="318" r="4" fill="#0f172a"/>
+  <line x1="730" y1="318" x2="712" y2="348" stroke="#0f172a" stroke-width="3"/>
+  <circle cx="730" cy="352" r="4" fill="#0f172a"/>
+  <line x1="730" y1="352" x2="730" y2="378" class="wire-gnd"/>
+  <line x1="718" y1="378" x2="742" y2="378" class="wire-gnd"/>
+  <text x="730" y="395" text-anchor="middle" class="lbl-sm">GND</text>
+  <text x="748" y="338" class="lbl-sm">Microswitch</text>
+  <text x="748" y="354" class="lbl-sm">(Tuas persneling)</text>
+
+  <!-- 100 nF cap on A7 -->
+  <circle cx="965" cy="288" r="4" fill="#2563eb"/>
+  <line x1="965" y1="288" x2="965" y2="328" class="wire-gnd"/>
+  <line x1="952" y1="328" x2="978" y2="328" stroke="#0f172a" stroke-width="2.5"/>
+  <line x1="952" y1="336" x2="978" y2="336" stroke="#0f172a" stroke-width="2.5"/>
+  <line x1="965" y1="336" x2="965" y2="378" class="wire-gnd"/>
+  <line x1="953" y1="378" x2="977" y2="378" class="wire-gnd"/>
+  <text x="985" y="338" class="lbl-sm">100 nF</text>
+  <text x="985" y="354" class="lbl-sm">Filter noise</text>
+
+  <!-- QS logic badge -->
+  <rect x="676" y="408" width="556" height="44" rx="6" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.5"/>
+  <text x="690" y="427" class="lbl-sm">Aktif bila ADC &lt; 512 (ditekan ke GND), stabil 20 ms, RPM &gt; 3500, TPS &gt; 15%, mode ≠ ECO.</text>
+  <text x="690" y="444" class="lbl-sm">Lockout pasca-cut 350 ms; sakelar harus dilepas (&gt; 512) sebelum bisa memicu shift berikutnya.</text>
+
+  <!-- Divider -->
+  <line x1="676" y1="470" x2="1232" y2="470" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6,4"/>
+
+  <!-- Buttons D6-D9 section -->
+  <text x="676" y="496" class="lbl">B. Tombol Tuning (D6–D8) &amp; Sakelar Mode Stang 22 mm (D9)</text>
+
+  <!-- Common GND rail on left -->
+  <line x1="716" y1="518" x2="716" y2="652" class="wire-gnd"/>
+  <line x1="704" y1="652" x2="728" y2="652" class="wire-gnd"/>
+  <text x="716" y="670" text-anchor="middle" class="lbl">GND</text>
+
+  <!-- 4 switches -->
+  <g transform="translate(0,0)">
+    <!-- D6 -->
+    <line x1="716" y1="528" x2="780" y2="528" class="wire-gnd"/>
+    <circle cx="780" cy="528" r="3.5" fill="#0f172a"/>
+    <line x1="780" y1="528" x2="812" y2="516" stroke="#0f172a" stroke-width="2.5"/>
+    <circle cx="816" cy="528" r="3.5" fill="#0f172a"/>
+    <line x1="816" y1="528" x2="940" y2="528" class="wire-sig"/>
+    <text x="832" y="522" class="lbl-sm">UP</text>
+    <rect x="940" y="514" width="292" height="28" rx="5" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+    <text x="954" y="533" class="lbl-sm"><tspan font-weight="700" fill="#1d4ed8">D6</tspan>  INPUT_PULLUP — Naikkan nilai (Edit)</text>
+
+    <!-- D7 -->
+    <line x1="716" y1="566" x2="780" y2="566" class="wire-gnd"/>
+    <circle cx="780" cy="566" r="3.5" fill="#0f172a"/>
+    <line x1="780" y1="566" x2="812" y2="554" stroke="#0f172a" stroke-width="2.5"/>
+    <circle cx="816" cy="566" r="3.5" fill="#0f172a"/>
+    <line x1="816" y1="566" x2="940" y2="566" class="wire-sig"/>
+    <text x="832" y="560" class="lbl-sm">DOWN</text>
+    <rect x="940" y="552" width="292" height="28" rx="5" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+    <text x="954" y="571" class="lbl-sm"><tspan font-weight="700" fill="#1d4ed8">D7</tspan>  INPUT_PULLUP — Turunkan nilai (Edit)</text>
+
+    <!-- D8 -->
+    <line x1="716" y1="604" x2="780" y2="604" class="wire-gnd"/>
+    <circle cx="780" cy="604" r="3.5" fill="#0f172a"/>
+    <line x1="780" y1="604" x2="812" y2="592" stroke="#0f172a" stroke-width="2.5"/>
+    <circle cx="816" cy="604" r="3.5" fill="#0f172a"/>
+    <line x1="816" y1="604" x2="940" y2="604" class="wire-sig"/>
+    <text x="832" y="598" class="lbl-sm">MODE</text>
+    <rect x="940" y="590" width="292" height="28" rx="5" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+    <text x="954" y="609" class="lbl-sm"><tspan font-weight="700" fill="#1d4ed8">D8</tspan>  Singkat: pilih Edit | Tahan 2 dtk: SAVE</text>
+
+    <!-- D9 -->
+    <line x1="716" y1="642" x2="780" y2="642" class="wire-gnd"/>
+    <circle cx="780" cy="642" r="3.5" fill="#0f172a"/>
+    <line x1="780" y1="642" x2="812" y2="630" stroke="#0f172a" stroke-width="2.5"/>
+    <circle cx="816" cy="642" r="3.5" fill="#0f172a"/>
+    <line x1="816" y1="642" x2="940" y2="642" class="wire-sig"/>
+    <text x="832" y="636" class="lbl-sm">STANG</text>
+    <rect x="940" y="628" width="292" height="28" rx="5" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+    <text x="954" y="647" class="lbl-sm"><tspan font-weight="700" fill="#1d4ed8">D9</tspan>  Singkat: ganti Mode | Tahan 2 dtk: STR</text>
+  </g>
+</svg>
