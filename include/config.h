@@ -102,9 +102,10 @@
 
 // Ignition cycle geometry & anti-kickback / EMI glitch protection.
 // Set IGN_DEG_PER_PULSE to 360 for wasted-spark (1 pulse/rev) or 720 for 1 pulse/2 rev.
-#define IGN_DEG_PER_PULSE      360UL
-#define IGN_PASSTHROUGH_RPM    1500U   // direct passthrough below 1500 RPM (safe cranking)
-#define IGN_MIN_PERIOD_US      4400UL  // reject EMI glitches above ~13,600 RPM
+#define IGN_DEG_PER_PULSE         360UL
+#define IGN_PASSTHROUGH_ENTER_RPM 1400U   // enter direct passthrough below 1400 RPM
+#define IGN_PASSTHROUGH_EXIT_RPM  1600U   // exit passthrough above 1600 RPM (hysteresis)
+#define IGN_MIN_PERIOD_US         4400UL  // reject EMI glitches above ~13,600 RPM
 
 // Injector pulse sanity bounds (microseconds) to reject noise glitches & hydrolock.
 // Timer1 prescaler /8 = 0.5 us/tick -> max 32,767 us one-shot.

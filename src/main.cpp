@@ -216,6 +216,7 @@ static int8_t effectiveSparkOffset(uint16_t rpm) {
     int32_t scale = (int32_t)rpmScalePct(g_modeIdx, rpm, g_rpmSparkScale[g_modeIdx]);
     int32_t prod  = base * scale;
     int32_t val   = (prod >= 0) ? ((prod + 50) / 100) : ((prod - 50) / 100);
+    if (g_ectFault && val > 0) val = 0;  // safety: no spark advance on ECT fault
     return clampSparkOffset(val);
 }
 
@@ -463,13 +464,21 @@ void isrFuelChange() {
             TIFR1  = _BV(OCF1A);
             TIMSK1 |= _BV(OCIE1A);
         }
+    } else {
+        // Defensive: ensure D4 is closed on an unpaired RISING edge.
+        TIMSK1 &= ~_BV(OCIE1A);
+        fuelOutLow();
     }
 }
 
 // Ignition ISR:
-//   - Below IGN_PASSTHROUGH_RPM (cranking/idle): direct stock passthrough with
-//     8 ms hardware dwell safety cutoff (prevents cranking kickback & coil burn).
-//   - Above IGN_PASSTHROUGH_RPM: schedules next dwell & spark on Timer3 (4 us/tick).
+//   - Below passthrough RPM (cranking/idle) OR when sparkOffset <= 0 (0 deg / retard):
+//     mirrors stock dwell directly on FALLING (with 8 ms Timer3 safety cutoff), and on
+//     RISING either fires immediately (0 deg / passthrough) or delays fire by |deltaUs|
+//     via Timer3 COMPB (retard).  Zero prediction error and zero next-cycle overlap!
+//   - Above passthrough RPM when sparkOffset > 0 (advance):
+//     fireDelayUs = period - |deltaUs| < period, so Timer3 COMPA (dwell start) and
+//     COMPB (spark fire) always complete cleanly before the next stock RISING edge.
 void isrIgnChange() {
     uint32_t now = micros();
 #if defined(__AVR_ATmega2560__)
@@ -478,9 +487,12 @@ void isrIgnChange() {
     bool dwellActive = (digitalRead(PIN_INT1) == LOW);
 #endif
 
+    int16_t sparkDegX100 = g_liveSparkDegX100;
+    bool directOrRetard  = g_ignPassthrough || (sparkDegX100 <= 0);
+
     if (dwellActive) {
         // FALLING edge on D3 = stock ECU started coil dwell.
-        if (g_ignPassthrough && !g_qsCutActive) {
+        if (directOrRetard && !g_qsCutActive) {
             TIMSK3 &= ~(_BV(OCIE3A) | _BV(OCIE3B));
             ignOutHigh();
             // Hardware safety cutoff in case engine stalls while D3 is LOW.
@@ -492,51 +504,76 @@ void isrIgnChange() {
     }
 
     // RISING edge on D3 = stock ECU spark fire instant.
-    if (g_ignPassthrough) {
-        TIMSK3 &= ~(_BV(OCIE3A) | _BV(OCIE3B));
-        ignOutLow();
-    }
-
+    uint32_t period = 0;
+    bool validPeriod = false;
     if (g_lastIgnUs != 0) {
-        uint32_t period = now - g_lastIgnUs;
-        // Reject EMI noise glitches above ~13,600 RPM.
+        period = now - g_lastIgnUs;
         if (period < IGN_MIN_PERIOD_US) {
+            // Reject EMI noise glitches above ~13,600 RPM.
             return;
         }
         g_lastPeriodUs = period;
-        g_lastIgnUs    = now;
-
-        if (g_ignPassthrough || g_qsCutActive) {
-            return;
-        }
-
-        // Schedule next cycle's dwell & spark fire on Timer3 (4 us/tick).
-        int32_t sparkDegX100 = (int32_t)g_liveSparkDegX100;
-        int32_t deltaUs = (int32_t)(-((int64_t)sparkDegX100 * (int64_t)period) /
-                                     ((int64_t)IGN_DEG_PER_PULSE * 100LL));
-
-        uint32_t dwellUs = (uint32_t)g_liveDwellUs;
-        uint32_t maxDutyDwell = period / 3UL;
-        if (dwellUs > maxDutyDwell)     dwellUs = maxDutyDwell;
-        if (dwellUs > IGN_DWELL_MAX_US) dwellUs = IGN_DWELL_MAX_US;
-        if (dwellUs < IGN_DWELL_MIN_US && maxDutyDwell >= IGN_DWELL_MIN_US) {
-            dwellUs = IGN_DWELL_MIN_US;
-        }
-
-        int32_t fireDelayUs = (int32_t)period + deltaUs;
-        if (fireDelayUs <= (int32_t)(dwellUs + 200UL) || fireDelayUs > 250000L) {
-            return;
-        }
-        uint32_t dwellDelayUs = (uint32_t)fireDelayUs - dwellUs;
-
-        uint16_t t0 = TCNT3;
-        OCR3A = t0 + (uint16_t)(dwellDelayUs >> 2);
-        OCR3B = t0 + (uint16_t)((uint32_t)fireDelayUs >> 2);
-        TIFR3 = _BV(OCF3A) | _BV(OCF3B);
-        TIMSK3 |= _BV(OCIE3A) | _BV(OCIE3B);
-    } else {
-        g_lastIgnUs = now;
+        validPeriod    = true;
     }
+    g_lastIgnUs = now;
+
+    if (g_qsCutActive) {
+        TIMSK3 &= ~(_BV(OCIE3A) | _BV(OCIE3B));
+        ignOutLow();
+        return;
+    }
+
+    if (directOrRetard) {
+        // Passthrough (cranking/0 deg) or Retard (sparkDegX100 < 0).
+        if (g_ignPassthrough || sparkDegX100 == 0 || !validPeriod) {
+            TIMSK3 &= ~(_BV(OCIE3A) | _BV(OCIE3B));
+            ignOutLow();
+            return;
+        }
+        // Retard: delay coil turn-off by retardUs (always << period, max ~4 deg).
+        uint32_t retardUs = (uint32_t)(((uint64_t)(-(int32_t)sparkDegX100) * (uint64_t)period) /
+                                        ((uint64_t)IGN_DEG_PER_PULSE * 100ULL));
+        if (retardUs < 16UL) {
+            TIMSK3 &= ~(_BV(OCIE3A) | _BV(OCIE3B));
+            ignOutLow();
+        } else {
+            if (retardUs > 2000UL) retardUs = 2000UL;  // cap max retard delay for coil safety
+            TIMSK3 &= ~_BV(OCIE3A);
+            OCR3B  = TCNT3 + (uint16_t)(retardUs >> 2);
+            TIFR3  = _BV(OCF3B);
+            TIMSK3 |= _BV(OCIE3B);
+        }
+        return;
+    }
+
+    // Advance mode (sparkDegX100 > 0, above passthrough RPM):
+    // Defensive: ensure coil is OFF before scheduling the next cycle.
+    TIMSK3 &= ~(_BV(OCIE3A) | _BV(OCIE3B));
+    ignOutLow();
+
+    if (!validPeriod) return;
+
+    uint32_t advanceUs = (uint32_t)(((uint64_t)sparkDegX100 * (uint64_t)period) /
+                                     ((uint64_t)IGN_DEG_PER_PULSE * 100ULL));
+
+    uint32_t dwellUs = (uint32_t)g_liveDwellUs;
+    uint32_t maxDutyDwell = period / 3UL;
+    if (dwellUs > maxDutyDwell)     dwellUs = maxDutyDwell;
+    if (dwellUs > IGN_DWELL_MAX_US) dwellUs = IGN_DWELL_MAX_US;
+    if (dwellUs < IGN_DWELL_MIN_US && maxDutyDwell >= IGN_DWELL_MIN_US) {
+        dwellUs = IGN_DWELL_MIN_US;
+    }
+
+    if (period <= advanceUs + dwellUs + 200UL) return;
+    uint32_t fireDelayUs  = period - advanceUs;
+    if (fireDelayUs > 250000UL) return;
+    uint32_t dwellDelayUs = fireDelayUs - dwellUs;
+
+    uint16_t t0 = TCNT3;
+    OCR3A = t0 + (uint16_t)(dwellDelayUs >> 2);
+    OCR3B = t0 + (uint16_t)(fireDelayUs >> 2);
+    TIFR3 = _BV(OCF3A) | _BV(OCF3B);
+    TIMSK3 |= _BV(OCIE3A) | _BV(OCIE3B);
 }
 
 // ---------------------------------------------------------------------
@@ -553,10 +590,12 @@ static void updateEngineTimingCache() {
 
     uint32_t now = micros();
 
-    // Zero RPM & force outputs OFF if the engine has stalled / stopped.
+    // Zero RPM & force both outputs OFF if the engine has stalled / stopped.
     if (lastIgnUs == 0 || (now - lastIgnUs) > ENGINE_STALL_TIMEOUT_US) {
         g_rpm = 0;
         noInterrupts();
+        TIMSK1 &= ~_BV(OCIE1A);
+        fuelOutLow();
         TIMSK3 &= ~(_BV(OCIE3A) | _BV(OCIE3B));
         ignOutLow();
         g_lastPeriodUs        = 0;
@@ -587,7 +626,14 @@ static void updateEngineTimingCache() {
     }
 
     uint16_t dwellUs = g_lowBatt ? (uint16_t)IGN_DWELL_LOW_VBAT_US : (uint16_t)IGN_DWELL_US;
-    bool passthrough = (g_rpm < IGN_PASSTHROUGH_RPM);
+
+    // Hysteresis around passthrough RPM to avoid chatter near idle.
+    bool passthrough = g_ignPassthrough;
+    if (passthrough && g_rpm >= IGN_PASSTHROUGH_EXIT_RPM) {
+        passthrough = false;
+    } else if (!passthrough && g_rpm <= IGN_PASSTHROUGH_ENTER_RPM) {
+        passthrough = true;
+    }
 
     noInterrupts();
     g_liveFuelExtraX10000 = fuelExtra;
