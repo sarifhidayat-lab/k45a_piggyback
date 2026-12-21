@@ -1,0 +1,13 @@
+# PlatformIO build & library cache
+.pio/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+*.log
